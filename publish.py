@@ -112,7 +112,23 @@ def publish(item: pathlib.Path, meta: dict, ig_id: str) -> dict:
     return result
 
 
+def check_only() -> int:
+    """토큰·계정·게시 한도만 확인(게시 안 함)."""
+    me = api("GET", "me", fields="user_id,username")
+    print(f"토큰 계정: {me.get('username')} (id {me.get('user_id')})")
+    expect = os.environ.get("IG_EXPECT_USERNAME", "").strip()
+    if expect and me.get("username") != expect:
+        print(f"[중단] {expect}가 아닙니다.")
+        return 1
+    lim = api("GET", f"{me['user_id']}/content_publishing_limit", fields="quota_usage,config")
+    print(f"게시 한도: {lim}")
+    print("연결 정상")
+    return 0
+
+
 def main() -> int:
+    if os.environ.get("CHECK_ONLY") == "1":
+        return check_only()
     dry = os.environ.get("DRY_RUN") == "1"
     now = dt.datetime.now(KST)
     items = sorted(p for p in QUEUE.iterdir() if (p / "post.json").exists()) if QUEUE.exists() else []

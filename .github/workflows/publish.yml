@@ -10,6 +10,9 @@ on:
       dry_run:
         description: "1이면 실제 게시 없이 점검만"
         default: "0"
+      check_only:
+        description: "1이면 토큰·계정 연결만 확인"
+        default: "0"
 
 concurrency: publish
 
@@ -27,6 +30,7 @@ jobs:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_EXPECT_USERNAME: ${{ vars.IG_EXPECT_USERNAME }}
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+          CHECK_ONLY: ${{ github.event.inputs.check_only || '0' }}
         run: python3 publish.py
       - name: 게시 기록 저장
         if: always()
