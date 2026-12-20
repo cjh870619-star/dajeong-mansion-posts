@@ -44,16 +44,16 @@ jobs:
           fi
 
   token-check:
-    # 일요일마다 토큰이 살아 있는지 보고, 60일 토큰을 연장한다.
+    # 일요일마다 토큰이 살아 있는지 확인한다(시스템 사용자 토큰은 만료되지 않음, 게시 안 함).
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: 토큰 확인·연장
+      - uses: actions/checkout@v4
+      - name: 토큰 확인
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_EXPECT_USERNAME: ${{ vars.IG_EXPECT_USERNAME || 'dajeong.mansion' }}
+          CHECK_ONLY: "1"
         run: |
           if [ "$(date -u +%u)" != "7" ]; then echo "일요일만 점검"; exit 0; fi
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://graph.instagram.com/me?fields=username&access_token=${IG_TOKEN}")
-          if [ "$code" != "200" ]; then echo "토큰이 만료됐거나 잘못됐습니다. 설정 안내의 '토큰 다시 받기'를 하세요."; exit 1; fi
-          curl -s -o /dev/null "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${IG_TOKEN}"
-          echo "토큰 정상"
+          python3 publish.py
