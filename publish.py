@@ -19,7 +19,21 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-GRAPH = os.environ.get("IG_GRAPH_BASE", "https://graph.instagram.com")  # 시험용으로만 바꿈
+IG_USER_ID = os.environ.get("IG_USER_ID", "17841437719914509")  # dajeong.mansion
+
+
+def _clean_token(raw: str) -> str:
+    """붙여 넣을 때 섞이기 쉬운 공백·줄바꿈·따옴표·'access_token=' 앞머리를 걷어 낸다."""
+    t = "".join(raw.split()).strip("\"'")
+    if t.lower().startswith("access_token="):
+        t = t.split("=", 1)[1]
+    return t
+
+
+TOKEN = _clean_token(os.environ.get("IG_TOKEN", ""))
+# 인스타 로그인 토큰(IG…)은 graph.instagram.com, 페이스북 로그인 토큰(EAA…)은 graph.facebook.com
+_DEFAULT_GRAPH = "https://graph.facebook.com/v21.0" if TOKEN.startswith("EA") else "https://graph.instagram.com"
+GRAPH = os.environ.get("IG_GRAPH_BASE", _DEFAULT_GRAPH)  # 시험용으로만 바꿈
 ROOT = pathlib.Path(__file__).resolve().parent
 QUEUE = ROOT / "queue"
 DONE = ROOT / "published"
@@ -28,7 +42,7 @@ WAIT_MAX_MIN = int(os.environ.get("WAIT_MAX_MIN", "40"))  # 이 시간 안에 �
 
 
 def api(method: str, path: str, **params) -> dict:
-    params["access_token"] = os.environ["IG_TOKEN"]
+    params["access_token"] = TOKEN
     data = urllib.parse.urlencode(params).encode()
     url = f"{GRAPH}/{path}"
     if method == "GET":
@@ -41,7 +55,8 @@ def api(method: str, path: str, **params) -> dict:
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         # 토큰이 응답에 섞여 나오지 않게 지움
-        body = body.replace(os.environ["IG_TOKEN"], "***")
+        if TOKEN:
+            body = body.replace(TOKEN, "***")
         raise RuntimeError(f"{method} {path} 실패 {e.code}: {body}") from None
 
 
@@ -112,9 +127,28 @@ def publish(item: pathlib.Path, meta: dict, ig_id: str) -> dict:
     return result
 
 
+def token_shape() -> str:
+    """토큰 값은 숨기고 모양만 알려 준다(앞 2글자·길이)."""
+    raw = os.environ.get("IG_TOKEN", "")
+    kind = "인스타 로그인(IG)" if TOKEN.startswith("IG") else "페이스북 로그인(EA)" if TOKEN.startswith("EA") else "알 수 없는 형식"
+    extra = " · 붙여 넣은 값에 공백/줄바꿈/따옴표가 있어 걷어 냄" if raw != TOKEN else ""
+    return f"토큰 모양: {kind}, 길이 {len(TOKEN)}{extra}"
+
+
+def whoami() -> dict:
+    if TOKEN.startswith("EA"):
+        r = api("GET", IG_USER_ID, fields="id,username")
+        return {"user_id": r.get("id"), "username": r.get("username")}
+    return api("GET", "me", fields="user_id,username")
+
+
 def check_only() -> int:
     """토큰·계정·게시 한도만 확인(게시 안 함)."""
-    me = api("GET", "me", fields="user_id,username")
+    print(token_shape())
+    if not TOKEN:
+        print("[중단] IG_TOKEN 비밀값이 비어 있습니다.")
+        return 1
+    me = whoami()
     print(f"토큰 계정: {me.get('username')} (id {me.get('user_id')})")
     expect = os.environ.get("IG_EXPECT_USERNAME", "").strip()
     if expect and me.get("username") != expect:
@@ -150,7 +184,7 @@ def main() -> int:
         print("지금 올릴 게시물 없음")
         return 0
 
-    me = api("GET", "me", fields="user_id,username")
+    me = whoami()
     expect = os.environ.get("IG_EXPECT_USERNAME", "").strip()
     if expect and me.get("username") != expect:
         print(f"[중단] 토큰 계정이 {me.get('username')}입니다. {expect}만 올립니다.")
