@@ -28,7 +28,7 @@ jobs:
       - name: 게시
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          IG_EXPECT_USERNAME: ${{ vars.IG_EXPECT_USERNAME }}
+          IG_EXPECT_USERNAME: ${{ vars.IG_EXPECT_USERNAME || 'dajeong.mansion' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
           CHECK_ONLY: ${{ github.event.inputs.check_only || '0' }}
         run: python3 publish.py
