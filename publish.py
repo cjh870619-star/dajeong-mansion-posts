@@ -135,6 +135,17 @@ def token_shape() -> str:
     return f"토큰 모양: {kind}, 길이 {len(TOKEN)}{extra}"
 
 
+def still_queued(item: pathlib.Path) -> bool:
+    """중복 게시 방지: 원격 main에 아직 대기열로 남아 있는지 확인."""
+    try:
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], check=True, timeout=60)
+        r = subprocess.run(["git", "cat-file", "-e", f"origin/main:queue/{item.name}/post.json"])
+        return r.returncode == 0
+    except Exception as e:  # 확인 실패 시엔 올림(기존 동작)
+        print(f"[경고] 원격 확인 실패: {e}")
+        return True
+
+
 def whoami() -> dict:
     if TOKEN.startswith("EA"):
         r = api("GET", IG_USER_ID, fields="id,username")
@@ -197,6 +208,10 @@ def main() -> int:
         if wait > 0:
             print(f"{item.name}: {int(wait)}초 기다렸다 게시")
             time.sleep(wait)
+            wait = 0
+        if not dry and not still_queued(item):
+            print(f"[건너뜀] {item.name}: 다른 실행이 이미 올림")
+            continue
         if dry:
             print(f"[시험] {item.name}: 그림 {len(meta['images'])}장, 게시글 {len(meta['caption'])}자 - 실제 게시 안 함")
             continue
