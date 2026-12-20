@@ -38,7 +38,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 QUEUE = ROOT / "queue"
 DONE = ROOT / "published"
 KST = dt.timezone(dt.timedelta(hours=9))
-WAIT_MAX_MIN = int(os.environ.get("WAIT_MAX_MIN", "40"))  # 이 시간 안에 올릴 게 있으면 기다렸다 올림
+WAIT_MAX_MIN = int(os.environ.get("WAIT_MAX_MIN", "70"))  # 이 시간 안에 올릴 게 있으면 기다렸다 올림
 
 
 def api(method: str, path: str, **params) -> dict:
